@@ -2310,6 +2310,7 @@ dependencies = [
     { name = "chromadb" },
     { name = "google-genai" },
     { name = "pymupdf" },
+    { name = "python-dotenv" },
     { name = "sentence-transformers" },
     { name = "streamlit" },
 ]
@@ -2325,6 +2326,7 @@ requires-dist = [
     { name = "chromadb", specifier = ">=1.5.9" },
     { name = "google-genai", specifier = ">=3.7.0" },
     { name = "pymupdf", specifier = ">=2.2" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "sentence-transformers", specifier = ">=6.3.0" },
     { name = "streamlit", specifier = ">=1.68.0" },
 ]

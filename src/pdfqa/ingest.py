@@ -48,6 +48,13 @@ def extract_pages(pdf: Path | bytes, source_file: str | None = None) -> list[Pag
         ]
 
 
+def page_count(pdf: Path | bytes) -> int:
+    """Number of pages, without extracting any text (cheap check for upload limits)."""
+    doc = pymupdf.Document(stream=pdf, filetype="pdf") if isinstance(pdf, bytes) else pymupdf.Document(pdf)
+    with doc:
+        return doc.page_count
+
+
 def has_extractable_text(pages: list[Page], min_chars: int = MIN_TEXT_CHARS) -> bool:
     """True if the pages contain at least `min_chars` non-whitespace characters."""
     return sum(len("".join(p.text.split())) for p in pages) >= min_chars
