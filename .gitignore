@@ -4,3 +4,4 @@ chroma/
 __pycache__/
 .pytest_cache/
 uploads/
+eval/cache/

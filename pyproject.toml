@@ -20,7 +20,7 @@ build-backend = "uv_build"
 testpaths = ["tests"]
 
 [tool.pyright]
-include = ["src", "tests", "app.py"]
+include = ["src", "tests", "app.py", "eval/run_eval.py"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 
