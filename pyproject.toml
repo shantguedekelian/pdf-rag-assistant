@@ -1,0 +1,30 @@
+[project]
+name = "pdfqa"
+version = "0.1.0"
+description = "PDF Q&A (RAG) app with page citations and a reproducible evaluation harness"
+requires-python = ">=3.12"
+dependencies = [
+    "chromadb>=1.5.9",
+    "google-genai>=3.7.0",
+    "pymupdf>=2.2",
+    "sentence-transformers>=6.3.0",
+    "streamlit>=1.68.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+]
