@@ -33,12 +33,13 @@ class CountingLLM:
         return self.reply
 
 
-def _q(answerable: bool = True, page: int | None = 3) -> Question:
-    return Question("q?", "exp", "f.pdf", page if answerable else None, answerable, "dev")
+def _q(answerable: bool = True, page: int | list[int] | None = 3) -> Question:
+    pages = [] if not answerable or page is None else ([page] if isinstance(page, int) else page)
+    return Question("q?", "exp", "f.pdf", pages, answerable, "dev")
 
 
 def _res(q: Question, abstained: bool, cited: list[int], retrieved: list[int], correct: bool | None) -> EvalResult:
-    hit = (q.source_page in retrieved) if q.answerable else None
+    hit = any(p in retrieved for p in q.source_pages) if q.answerable else None
     return EvalResult(q, "a", abstained, cited, retrieved, hit, correct)
 
 
@@ -52,11 +53,11 @@ def test_benchmark_questions_are_well_formed() -> None:
     assert {q.split for q in qs} == {"dev", "heldout"}
     assert {q.source_pdf for q in qs} == {p.name for p in PDF_DIR.glob("*.pdf")}
     assert len({q.question for q in qs}) == len(qs)
-    assert all((q.source_page is None) == (not q.answerable) for q in qs)
+    assert all(bool(q.source_pages) == q.answerable for q in qs)
 
 
 def test_ground_truth_evidence_is_on_the_labelled_page() -> None:
-    """Guards against wrong page labels: the evidence quote must appear on source_page."""
+    """Guards against wrong page labels: the evidence quote must appear on the primary source page."""
     norm = lambda s: " ".join(s.split())  # noqa: E731
     docs: dict[str, pymupdf.Document] = {}
     for line in QUESTIONS.read_text().splitlines():
@@ -64,8 +65,10 @@ def test_ground_truth_evidence_is_on_the_labelled_page() -> None:
         if not d["answerable"]:
             continue
         doc = docs.setdefault(d["source_pdf"], pymupdf.Document(PDF_DIR / d["source_pdf"]))
-        text = norm(str(doc[d["source_page"] - 1].get_text()))  # pyright: ignore[reportUnknownMemberType]
-        assert norm(d["evidence"]) in text, f"{d['question']!r}: evidence not on p. {d['source_page']}"
+        assert all(1 <= p <= doc.page_count for p in d["source_pages"]), d["question"]
+        primary = d["source_pages"][0]
+        text = norm(str(doc[primary - 1].get_text()))  # pyright: ignore[reportUnknownMemberType]
+        assert norm(d["evidence"]) in text, f"{d['question']!r}: evidence not on p. {primary}"
 
 
 # ----- judge -----
@@ -104,6 +107,14 @@ def test_compute_metrics() -> None:
     assert m["false_abstain_rate"] == round(1 / 3, 4)
     assert m["citation_accuracy"] == round(1 / 3, 4)
     assert m["correct_abstain_rate"] == 0.5
+
+
+def test_any_acceptable_page_counts_as_hit_and_citation() -> None:
+    q = _q(page=[8, 25])  # fact appears on two pages
+    m = compute_metrics([_res(q, False, [25], [25, 3], True)])
+    assert m["hit_rate_at_k"] == 1.0 and m["citation_accuracy"] == 1.0
+    m = compute_metrics([_res(q, False, [3], [3], True)])
+    assert m["hit_rate_at_k"] == 0.0 and m["citation_accuracy"] == 0.0
 
 
 def test_metrics_exclude_judge_failures_and_handle_empty() -> None:
@@ -157,8 +168,8 @@ def test_throttle_spaces_calls() -> None:
 def test_run_eval_end_to_end(fixture_pdf: Path, tmp_path: Path) -> None:
     (tmp_path / "fixture.pdf").write_bytes(fixture_pdf.read_bytes())
     qs = [
-        Question("cherries?", "cherries", "fixture.pdf", 3, True, "dev"),
-        Question("capital of France?", "n/a", "fixture.pdf", None, False, "dev"),
+        Question("cherries?", "cherries", "fixture.pdf", [3], True, "dev"),
+        Question("capital of France?", "n/a", "fixture.pdf", [], False, "dev"),
     ]
 
     class Gen:
@@ -175,6 +186,6 @@ def test_run_eval_end_to_end(fixture_pdf: Path, tmp_path: Path) -> None:
 def test_abstaining_on_answerable_skips_judge_and_counts_wrong(fixture_pdf: Path, tmp_path: Path) -> None:
     (tmp_path / "fixture.pdf").write_bytes(fixture_pdf.read_bytes())
     judge = CountingLLM("CORRECT")
-    qs = [Question("cherries?", "cherries", "fixture.pdf", 3, True, "dev")]
+    qs = [Question("cherries?", "cherries", "fixture.pdf", [3], True, "dev")]
     [r] = run_eval(qs, tmp_path, FakeEmbedder(), CountingLLM("I don't know"), judge, 200, 20, 3)
     assert r.correct is False and judge.calls == 0

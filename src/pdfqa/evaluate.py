@@ -26,7 +26,9 @@ class Question:
     question: str
     expected_answer: str
     source_pdf: str
-    source_page: int | None  # 1-indexed PDF page (not the printed page number); None if unanswerable
+    # 1-indexed PDF pages (not printed page numbers) that contain the answer; the first is
+    # the primary page. Empty if unanswerable. Several pages count when the fact repeats.
+    source_pages: list[int]
     answerable: bool
     split: str  # "dev" (free to tune on) or "heldout" (report only)
 
@@ -38,7 +40,7 @@ class EvalResult:
     abstained: bool
     cited_pages: list[int]
     retrieved_pages: list[int]
-    hit: bool | None  # answerable only: source page is among the top-k retrieved
+    hit: bool | None  # answerable only: any acceptable source page is among the top-k retrieved
     correct: bool | None  # answerable: judge verdict; unanswerable: abstained. None = judge failed
 
 
@@ -53,7 +55,7 @@ def load_questions(path: Path, split: str = "all") -> list[Question]:
                 question=d["question"],
                 expected_answer=d["expected_answer"],
                 source_pdf=d["source_pdf"],
-                source_page=d["source_page"],
+                source_pages=d["source_pages"],
                 answerable=d["answerable"],
                 split=d["split"],
             )
@@ -203,7 +205,7 @@ def run_eval(
             answer = ask(q.question, collections[q.source_pdf], embedder, gen_llm, top_k)
             retrieved_pages = [s.chunk.page for s in answer.sources]
             if q.answerable:
-                hit: bool | None = q.source_page in retrieved_pages
+                hit: bool | None = any(p in retrieved_pages for p in q.source_pages)
                 if answer.abstained:
                     correct: bool | None = False
                 else:
@@ -250,7 +252,7 @@ def compute_metrics(results: list[EvalResult]) -> dict[str, float | int | None]:
         "answer_correctness": _rate([bool(r.correct) for r in judged]),
         "judge_failures": len(ans) - len(judged),
         "false_abstain_rate": _rate([r.abstained for r in ans]),
-        "citation_accuracy": _rate([r.question.source_page in r.cited_pages for r in ans]),
+        "citation_accuracy": _rate([any(p in r.question.source_pages for p in r.cited_pages) for r in ans]),
         "correct_abstain_rate": _rate([r.abstained for r in unans]),
     }
 

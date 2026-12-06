@@ -150,7 +150,7 @@ def main() -> int:
                         "expected_answer": r.question.expected_answer,
                         "answer": r.answer,
                         "answerable": r.question.answerable,
-                        "source_page": r.question.source_page,
+                        "source_pages": r.question.source_pages,
                         "retrieved_pages": r.retrieved_pages,
                         "cited_pages": r.cited_pages,
                         "hit": r.hit,
